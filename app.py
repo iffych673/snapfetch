@@ -396,6 +396,7 @@ def api_info():
 
     formats = []
     seen = set()
+    is_tiktok = (info.get("extractor_key") or info.get("extractor") or "") == "TikTok"
     for f in info.get("formats") or []:
         fid = f.get("format_id")
         if not fid or fid in seen:
@@ -410,9 +411,18 @@ def api_info():
         seen.add(fid)
         size = f.get("filesize") or f.get("filesize_approx")
         kind = "video" if vcodec != "none" else "audio"
-        # No per-format note: split video/audio streams are merged with
-        # sound by the /download route, so buttons stay clean and honest.
+        # TikTok watermark choice: yt-dlp exposes TikTok's own watermarked
+        # file as a format whose note says "watermarked" (its downloadAddr);
+        # every other TikTok video format is the clean original.
+        # Other platforms have no watermark concept, so they stay untagged.
+        wm = None
         note = ""
+        if is_tiktok and kind == "video":
+            if "watermark" in (f.get("format_note") or "").lower():
+                wm = "with"
+                note = "With TikTok watermark"
+            else:
+                wm = "without"
         formats.append({
             "format_id": fid,
             "label": format_label(f),
@@ -423,6 +433,7 @@ def api_info():
             "filesize": size,
             "filesize_label": fmt_size(size),
             "note": note,
+            "watermark": wm,
         })
 
     # Dedupe video formats: best bitrate per resolution (e.g. Facebook
@@ -447,10 +458,18 @@ def api_info():
                 -(x["filesize"] or 0))
 
     formats.sort(key=sort_key)
-    # Keep the list tidy: best few per kind.
+    # Keep the list tidy: best few per kind. Remember the watermarked
+    # TikTok file BEFORE slicing, so the choice survives the cut.
+    wm_fmt = next((x for x in formats if x.get("watermark") == "with"), None)
     videos = [x for x in formats if x["kind"] == "video"][:8]
     audios = [x for x in formats if x["kind"] == "audio"][:4]
     formats = videos + audios
+    if wm_fmt is not None and all(x["format_id"] != wm_fmt["format_id"] for x in formats):
+        formats.append(wm_fmt)
+    # The watermark choice only exists when TikTok offers both versions.
+    has_wm = any(x.get("watermark") == "with" for x in formats)
+    has_clean = any(x.get("watermark") == "without" for x in formats)
+    watermark_choice = bool(is_tiktok and has_wm and has_clean)
     formats.append({
         "format_id": "mp3",
         "label": "MP3 · Audio only",
@@ -469,6 +488,7 @@ def api_info():
         duration=info.get("duration"),
         webpage_url=info.get("webpage_url") or url,
         formats=formats,
+        watermark_choice=watermark_choice,
     )
 
 
