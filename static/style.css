@@ -100,3 +100,6 @@ details p{margin-top:8px;color:var(--muted)}
 .site-footer a:hover{color:#fff}
 .footer-bottom{border-top:1px solid #262c42;margin-top:28px;padding:16px 18px 22px;font-size:.83rem}
 @media(max-width:720px){.footer-grid{grid-template-columns:1fr 1fr}}
+.wm-toggle{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.wm-btn{background:#fff;color:var(--brand-dark);border:2px solid var(--brand);font-weight:600;font-size:.85rem;padding:7px 14px;border-radius:999px;cursor:pointer}
+.wm-btn.active{background:var(--brand);color:#fff}

@@ -19,6 +19,43 @@
   var errorBox = document.getElementById('errorBox');
   var card = document.getElementById('resultCard');
 
+  var wmToggle = document.getElementById('wmToggle');
+  var wmWithout = document.getElementById('wmWithout');
+  var wmWith = document.getElementById('wmWith');
+  var videoFormats = [];
+  var videoSourceUrl = '';
+  var wmChoice = 'without';
+
+  function renderVideos() {
+    var vWrap = document.getElementById('videoFormats');
+    vWrap.innerHTML = '';
+    var hasVideo = false;
+    videoFormats.forEach(function (f) {
+      if (wmToggle && !wmToggle.classList.contains('hidden') &&
+          f.watermark && f.watermark !== wmChoice) return;
+      hasVideo = true;
+      vWrap.appendChild(makeButton(f, videoSourceUrl, false));
+      if (f.note) {
+        var n = document.createElement('span');
+        n.className = 'fmt-note';
+        n.textContent = f.label + ': ' + f.note;
+        vWrap.appendChild(n);
+      }
+    });
+    if (!hasVideo) vWrap.innerHTML = '<span class="fmt-note">No separate video formats were offered for this link — try the audio option or another link.</span>';
+  }
+
+  function setWm(choice) {
+    wmChoice = choice;
+    wmWithout.classList.toggle('active', choice === 'without');
+    wmWith.classList.toggle('active', choice === 'with');
+    renderVideos();
+  }
+  if (wmWithout && wmWith) {
+    wmWithout.addEventListener('click', function () { setWm('without'); });
+    wmWith.addEventListener('click', function () { setWm('with'); });
+  }
+
   function showError(msg) {
     errorBox.textContent = msg;
     errorBox.classList.remove('hidden');
@@ -76,27 +113,32 @@
         if (data.thumbnail) { img.src = data.thumbnail; img.style.display = 'block'; }
         else { img.style.display = 'none'; }
 
-        var vWrap = document.getElementById('videoFormats');
         var aWrap = document.getElementById('audioFormats');
-        vWrap.innerHTML = ''; aWrap.innerHTML = '';
+        aWrap.innerHTML = '';
         var sourceUrl = data.webpage_url || url;
-        var hasVideo = false, hasAudio = false;
+        var hasAudio = false;
+        videoFormats = [];
+        videoSourceUrl = sourceUrl;
         (data.formats || []).forEach(function (f) {
           if (f.kind === 'video') {
-            hasVideo = true;
-            vWrap.appendChild(makeButton(f, sourceUrl, false));
-            if (f.note) {
-              var n = document.createElement('span');
-              n.className = 'fmt-note';
-              n.textContent = f.label + ': ' + f.note;
-              vWrap.appendChild(n);
-            }
+            videoFormats.push(f);
           } else {
             hasAudio = true;
             aWrap.appendChild(makeButton(f, sourceUrl, true));
           }
         });
-        if (!hasVideo) vWrap.innerHTML = '<span class="fmt-note">No separate video formats were offered for this link — try the audio option or another link.</span>';
+        // Watermark toggle: only for TikTok links that offer both versions.
+        if (wmToggle) {
+          if (data.watermark_choice) {
+            wmToggle.classList.remove('hidden');
+            setWm('without');
+          } else {
+            wmToggle.classList.add('hidden');
+            renderVideos();
+          }
+        } else {
+          renderVideos();
+        }
         statusBox.classList.add('hidden');
         card.classList.remove('hidden');
         card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
